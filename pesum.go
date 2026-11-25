@@ -22,12 +22,17 @@ func (c *peCheckSum) Write(p []byte) (int, error) {
 	l := uint32(len(p))
 	o := c.size & 1
 	m := (l-o)&^1 + o
+	sum := uint64(c.sum)
 	if o != 0 && l != 0 {
-		c.sum = add16c(c.sum, uint32(p[0])<<8|c.rem)
+		sum += uint64(p[0])<<8 | uint64(c.rem)
 	}
 	for i := o; i < m; i += 2 {
-		c.sum = add16c(c.sum, uint32(p[i+1])<<8|uint32(p[i]))
+		sum += uint64(p[i+1])<<8 | uint64(p[i])
 	}
+	for sum > 0xFFFF {
+		sum = (sum & 0xFFFF) + (sum >> 16)
+	}
+	c.sum = uint32(sum)
 	if m < l {
 		c.rem = uint32(p[m])
 	}

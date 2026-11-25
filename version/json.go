@@ -29,22 +29,29 @@ func (vi *Info) MarshalJSON() ([]byte, error) {
 	if vi.ProductVersion != [4]uint16{} {
 		jf.ProductVersion = fmt.Sprintf("%d.%d.%d.%d", vi.ProductVersion[0], vi.ProductVersion[1], vi.ProductVersion[2], vi.ProductVersion[3])
 	}
+	var flags [5]string
+	nFlags := 0
 	if vi.Flags.Debug {
-		jf.Flags += "Debug,"
+		flags[nFlags] = "Debug"
+		nFlags++
 	}
 	if vi.Flags.Prerelease {
-		jf.Flags += "Prerelease,"
+		flags[nFlags] = "Prerelease"
+		nFlags++
 	}
 	if vi.Flags.Patched {
-		jf.Flags += "Patched,"
+		flags[nFlags] = "Patched"
+		nFlags++
 	}
 	if vi.Flags.PrivateBuild {
-		jf.Flags += "PrivateBuild,"
+		flags[nFlags] = "PrivateBuild"
+		nFlags++
 	}
 	if vi.Flags.SpecialBuild {
-		jf.Flags += "SpecialBuild,"
+		flags[nFlags] = "SpecialBuild"
+		nFlags++
 	}
-	jf.Flags = strings.TrimRight(jf.Flags, ",")
+	jf.Flags = strings.Join(flags[:nFlags], ",")
 	switch vi.Type {
 	case App:
 		// This is the default, omit it
@@ -60,7 +67,7 @@ func (vi *Info) MarshalJSON() ([]byte, error) {
 		jvi.Fixed = &jf
 	}
 
-	jvi.Info = make(map[string]*StringTable)
+	jvi.Info = make(map[string]*StringTable, len(vi.lt))
 	for k, v := range vi.lt {
 		if v != nil {
 			jvi.Info[fmt.Sprintf("%04X", k)] = v
@@ -99,7 +106,7 @@ func (vi *Info) UnmarshalJSON(b []byte) error {
 		}
 	}
 
-	vi.lt = make(LangTable)
+	vi.lt = make(LangTable, len(jvi.Info))
 	for h, v := range jvi.Info {
 		var k uint16
 		_, err := fmt.Sscanf(h, "%X", &k)

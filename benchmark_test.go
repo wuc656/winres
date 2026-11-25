@@ -52,3 +52,18 @@ func BenchmarkImageInSquareNRGBA(b *testing.B) {
 	}
 	benchmarkImageSink = square
 }
+
+var benchmarkUint32Sink uint32
+
+func BenchmarkPECheckSum(b *testing.B) {
+	data := bytes.Repeat([]byte{0x12, 0x34, 0x56, 0x78, 0x9A}, 1024*64)
+	b.ReportAllocs()
+	b.SetBytes(int64(len(data)))
+	var sum uint32
+	for b.Loop() {
+		var c peCheckSum
+		_, _ = c.Write(data)
+		sum = c.Sum()
+	}
+	benchmarkUint32Sink = sum
+}

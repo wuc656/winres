@@ -140,10 +140,8 @@ func stringTableBytes(langID uint16, strings *StringTable) []byte {
 }
 
 func stringBytes(key string, value string) []byte {
-	wValue := utf16.Encode([]rune(value + "\x00"))
-	buf := &bytes.Buffer{}
-	binary.Write(buf, binary.LittleEndian, wValue)
-	return nodeBytes(true, key, buf.Bytes(), len(wValue))
+	wValue, n := appendUTF16LE(make([]byte, 0, len(value)*2+2), value)
+	return nodeBytes(true, key, wValue, n)
 }
 
 func varFileInfoBytes(lt *LangTable) []byte {
@@ -158,28 +156,44 @@ func varFileInfoBytes(lt *LangTable) []byte {
 }
 
 func varBytes(langs []uint32) []byte {
-	buf := &bytes.Buffer{}
-	binary.Write(buf, binary.LittleEndian, langs)
-	return nodeBytes(false, translation, buf.Bytes(), buf.Len())
+	b := make([]byte, len(langs)*4)
+	for i, l := range langs {
+		binary.LittleEndian.PutUint32(b[i*4:], l)
+	}
+	return nodeBytes(false, translation, b, len(b))
+}
+
+func appendUTF16LE(dst []byte, s string) ([]byte, int) {
+	count := 0
+	for _, r := range s {
+		if r < 0x10000 {
+			dst = append(dst, byte(r), byte(r>>8))
+			count++
+		} else {
+			r1, r2 := utf16.EncodeRune(r)
+			dst = append(dst, byte(r1), byte(r1>>8), byte(r2), byte(r2>>8))
+			count += 2
+		}
+	}
+	dst = append(dst, 0, 0)
+	return dst, count + 1
 }
 
 func nodeBytes(text bool, key string, value []byte, valueLength int) []byte {
-	wKey := utf16.Encode([]rune(key + "\x00"))
-	hdr := nodeHeader{}
-	hdr.Length = uint16(sizeOfNodeHeader + len(wKey)*2 + len(value))
-	if len(wKey)&1 == 0 {
-		hdr.Length += 2
+	out := make([]byte, sizeOfNodeHeader, sizeOfNodeHeader+len(key)*2+4+len(value))
+	var keyLen int
+	out, keyLen = appendUTF16LE(out, key)
+	if keyLen&1 == 0 {
+		out = append(out, 0, 0)
 	}
-	hdr.ValueLength = uint16(valueLength)
-	if text {
-		hdr.Type = 1
-	}
+	out = append(out, value...)
 
-	buf := bytes.NewBuffer(make([]byte, 0, hdr.Length))
-	binary.Write(buf, binary.LittleEndian, hdr)
-	binary.Write(buf, binary.LittleEndian, wKey)
-	writeAligned(buf, value)
-	return buf.Bytes()
+	binary.LittleEndian.PutUint16(out[0:2], uint16(len(out)))
+	binary.LittleEndian.PutUint16(out[2:4], uint16(valueLength))
+	if text {
+		binary.LittleEndian.PutUint16(out[4:6], 1)
+	}
+	return out
 }
 
 func align(s int) int {
